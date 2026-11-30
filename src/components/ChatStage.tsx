@@ -5,6 +5,7 @@ import MessageList from "./MessageList";
 import Composer from "./Composer";
 import Avatar from "./ui/Avatar";
 import Tag from "./ui/Tag";
+import { Menu } from "lucide-react";
 import { DEFAULT_SAMPLING } from "../types";
 
 export interface Model {
@@ -13,7 +14,15 @@ export interface Model {
   description: string;
 }
 
-const ChatStage: React.FC = () => {
+interface ChatStageProps {
+  onToggleSidebar?: () => void;
+  isMobile?: boolean;
+}
+
+const ChatStage: React.FC<ChatStageProps> = ({
+  onToggleSidebar,
+  isMobile = false,
+}) => {
   const { settings, chatThreads, activeChatId, setActiveChat, addMessage, removeMessage, updateMessage, characters } = useApp();
   const { streamChat, isStreaming, setIsStreaming, stop, reset } = useOpenRouter();
   const [isComposing, setIsComposing] = useState(false);
@@ -125,6 +134,16 @@ const ChatStage: React.FC = () => {
             <Tag color="accent">{model.id}</Tag>
           </div>
         </div>
+        {isMobile && (
+          <button
+            onClick={onToggleSidebar}
+            className="p-2 rounded-lg transition-colors"
+            style={{ background: "var(--surface)", color: "var(--foreground)", border: "1px solid var(--border-color)" }}
+            aria-label="Open sidebar"
+          >
+            <Menu size={20} />
+          </button>
+        )}
         <button onClick={handleNewChat} className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors" style={{ background: "var(--surface)", color: "var(--foreground)", border: "1px solid var(--border-color)" }}>
           + New Chat
         </button>

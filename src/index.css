@@ -38,5 +38,51 @@ body {
 
 @layer utilities {
   .markdown-body p { margin: 0 0 0.75em; }
+@layer utilities {
+  .markdown-body p { margin: 0 0 0.75em; }
+  .markdown-body p:last-child { margin-bottom: 0; }
+}
+
+@keyframes slide-in {
+  from { transform: translateX(-100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slide-out {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-100%); opacity: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.25s ease-out;
+}
+
+.animate-slide-out {
+  animation: slide-out 0.25s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+.animate-slide-down {
+  animation: slide-down 0.2s ease-out;
+}
+
+@media (max-width: 768px) {
+  .sidebar-mobile-open {
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
+  }
+}
   .markdown-body p:last-child { margin-bottom: 0; }
 }

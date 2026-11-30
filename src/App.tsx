@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { AppProvider, useApp } from "./context";
 import Sidebar from "./components/Sidebar";
 import ChatStage from "./components/ChatStage";
@@ -12,11 +12,21 @@ const Shell: React.FC = () => {
   const { settings } = useApp();
   const [panel, setPanel] = useState<PanelType>(null);
   const [characterStudioOpen, setCharacterStudioOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   const togglePanel = (type: Exclude<PanelType, null>) => {
     setPanel(prev => (prev === type ? null : type));
   };
   const closePanel = () => setPanel(null);
+
+  // Track mobile breakpoint
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   const accentColor = settings.accentColor || "#2563EB";
   const themeMode = settings.themeMode;
@@ -73,13 +83,16 @@ const Shell: React.FC = () => {
       : { background: themeMode === "dark" ? "#000000" : "#FFFFFF" };
 
   return (
-    <div className="h-full w-full flex overflow-hidden" style={rootStyle}>
+    <div className={`h-full w-full flex overflow-hidden ${sidebarOpen && isMobile ? "overflow-hidden" : ""}`} style={rootStyle}>
       <Sidebar
         openPanel={togglePanel}
         onOpenCharacterStudio={() => setCharacterStudioOpen(true)}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        isMobile={isMobile}
       />
       <main className="flex-1 flex flex-col min-w-0" style={contentBackground}>
-        <ChatStage />
+        <ChatStage onToggleSidebar={() => setSidebarOpen(true)} isMobile={isMobile} />
       </main>
       {panel === "api" && <ModelSettingsPanel onClose={closePanel} />}
       {panel === "theme" && <ThemeSettingsPanel onClose={closePanel} />}
