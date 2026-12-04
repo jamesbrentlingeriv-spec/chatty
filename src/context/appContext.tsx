@@ -16,6 +16,7 @@ const INITIAL_SETTINGS: AppSettings = {
   openrouterApiKey: "",
   model: DEFAULT_MODELS[0].id,
   customModel: "",
+  utilityModel: "",
   globalSystemPrompt: DEFAULT_GLOBAL_SYSTEM_PROMPT,
   themeMode: "dark",
   accentColor: "#2563EB",

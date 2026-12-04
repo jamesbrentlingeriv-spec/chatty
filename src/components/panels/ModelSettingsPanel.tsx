@@ -53,6 +53,10 @@ const ModelSettingsPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           <input type="text" value={customModel} onChange={e => setCustomModel(e.target.value)} placeholder="Or paste custom OpenRouter model slug (e.g. vendor/model-name)" className="w-full px-3 py-2 text-sm rounded-lg" style={{ background: "var(--background)", color: "var(--foreground)", border: `1px solid var(--border-color)` }} />
           <p className="text-xs mt-2" style={{ color: "var(--foreground-muted)" }}>Selected: {effectiveModel}</p>
 
+          <label className="block text-xs font-medium mt-4 mb-2" style={{ color: "var(--foreground)" }}>Memory / Scene Model</label>
+          <input type="text" value={settings.utilityModel || ""} onChange={e => updateSettings({ utilityModel: e.target.value })} placeholder="Empty = use chat model" className="w-full px-3 py-2 text-sm rounded-lg" style={{ background: "var(--background)", color: "var(--foreground)", border: `1px solid var(--border-color)` }} />
+          <p className="text-xs mt-2" style={{ color: "var(--foreground-muted)" }}>Cheap model used for scene-state JSON &amp; rolling summary updates.</p>
+
           <button onClick={() => setShowAdvanced(!showAdvanced)} className="flex items-center gap-2 text-xs font-medium mt-4" style={{ color: "var(--foreground)" }}>
             {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Advanced Sampler
           </button>

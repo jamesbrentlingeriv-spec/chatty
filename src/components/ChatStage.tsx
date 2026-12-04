@@ -6,7 +6,17 @@ import Composer from "./Composer";
 import Avatar from "./ui/Avatar";
 import Tag from "./ui/Tag";
 import { Menu } from "lucide-react";
-import { DEFAULT_SAMPLING } from "../types";
+import { DEFAULT_SAMPLING, DEFAULT_GLOBAL_SYSTEM_PROMPT, DEFAULT_MEMORY, DEFAULT_SCENE } from "../types";
+import type { ChatMemory, Message, AppSettings } from "../types";
+import { buildSystemPrompt } from "../utils/systemPrompt";
+import { updateSceneState, updateMicroBeats, updateMacroArc } from "../memory/memoryUpdater";
+
+// Layer 4: verbatim window = last 3 exchanges (6 messages).
+const VERBATIM_WINDOW = 6;
+// Layer 3 cadence: refresh micro beats every N user turns, macro arc every M.
+const SUMMARY_CADENCE = 5;
+const MACRO_CADENCE = 10;
+
 
 export interface Model {
   id: string;
@@ -23,7 +33,7 @@ const ChatStage: React.FC<ChatStageProps> = ({
   onToggleSidebar,
   isMobile = false,
 }) => {
-  const { settings, chatThreads, activeChatId, setActiveChat, addMessage, removeMessage, updateMessage, characters } = useApp();
+  const { settings, chatThreads, activeChatId, setActiveChat, addMessage, removeMessage, updateMessage, updateChatThread, characters } = useApp();
   const { streamChat, isStreaming, setIsStreaming, stop, reset } = useOpenRouter();
   const [isComposing, setIsComposing] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
@@ -55,6 +65,13 @@ const ChatStage: React.FC<ChatStageProps> = ({
     addMessage(activeChatId || "", fallbackMsg);
   };
 
+  const character = useMemo(() => {
+    if (!activeChat) return null;
+    const char = chatThreads.find(t => t.id === activeChatId);
+    if (!char) return null;
+    return characters.find(c => c.id === char.characterId) || null;
+  }, [activeChat, chatThreads, activeChatId, characters]);
+
   const handleSendMessage = async (content: string) => {
     if (!content || !content.trim()) return;
     const userMsg = { id: `msg-${Date.now()}-${Math.random().toString(36).slice(2,8)}`, role: "user" as const, content, createdAt: Date.now() };
@@ -64,8 +81,34 @@ const ChatStage: React.FC<ChatStageProps> = ({
     setIsStreaming(true);
 
     try {
+      // activeChat.messages already includes userMsg here (context is re-rendered).
+      const threadMessages: Message[] = activeChat ? activeChat.messages : [];
+      const memory: ChatMemory | null = activeChat?.memory ?? null;
+
+      // Layer 4: verbatim sliding window = last 3 exchanges.
+      const recent = threadMessages.slice(-VERBATIM_WINDOW);
+
+      // Bottom anchor: one-line state reminder injected right after the user's turn.
+      const scene = memory?.scene ?? DEFAULT_SCENE;
+      const characterName = character ? character.name : "Assistant";
+      const reminder = `[System Reminder: You are ${characterName}. You are currently in ${scene.location} wearing ${scene.charOutfit}. Your mood is ${scene.charMood}. Respond strictly in character.]`;
+
+      const apiHistory = recent.map(m => ({ role: m.role as "user" | "assistant", content: m.content }));
+      apiHistory[apiHistory.length - 1].content += `\n\n${reminder}`;
+
+      // Layers 1–3: persona anchor + scene state JSON + rolling summary.
+      const systemPrompt = buildSystemPrompt(
+        settings.globalSystemPrompt || DEFAULT_GLOBAL_SYSTEM_PROMPT,
+        { character, memory: memory ?? DEFAULT_MEMORY, recentMessages: recent }
+      );
+
+      const apiMessages = [
+        { role: "system", content: systemPrompt },
+        ...apiHistory,
+      ];
+
       await streamChat(
-        activeChat ? activeChat.messages.filter(m => m.role === "user") : [],
+        apiMessages,
         model,
         settings.samplingParams || DEFAULT_SAMPLING,
         settings.openrouterApiKey || "",
@@ -79,6 +122,9 @@ const ChatStage: React.FC<ChatStageProps> = ({
           onDone: () => { setIsStreaming(false); setIsComposing(false); },
         }
       );
+
+      // Background memory updates (fire-and-forget, never block the UI).
+      void persistMemoryUpdates(activeChatId!, threadMessages, memory ?? DEFAULT_MEMORY, settings, model.id);
     } catch (err) {
       console.error("Stream error:", err instanceof Error ? err.message : String(err));
       setIsStreaming(false);
@@ -86,6 +132,53 @@ const ChatStage: React.FC<ChatStageProps> = ({
       fallbackComplete(content);
     }
   };
+
+  /**
+   * Persists the 4-layer memory stack for the active thread.
+   * - Layer 2: scene state refreshed every turn.
+   * - Layer 3: micro beats every SUMMARY_CADENCE user turns; macro arc every MACRO_CADENCE.
+   */
+  async function persistMemoryUpdates(
+    chatId: string,
+    messages: Message[],
+    memory: ChatMemory,
+    settings: AppSettings,
+    chatModelId: string
+  ): Promise<void> {
+    try {
+      const apiKey = settings.openrouterApiKey;
+      if (!apiKey) return;
+
+      const utilityModel = settings.utilityModel || chatModelId;
+
+      // Layer 2: scene state every turn.
+      const nextScene = await updateSceneState(memory.scene, messages.slice(-4), apiKey, utilityModel);
+      let next: ChatMemory = { ...memory, scene: nextScene };
+
+      const userTurns = messages.filter(m => m.role === "user").length;
+      const windowStart = messages.length - VERBATIM_WINDOW;
+
+      // Layer 3: micro beats (turns falling out of the verbatim window).
+      if (userTurns % SUMMARY_CADENCE === 0 && windowStart > memory.lastSummarizedIndex) {
+        const newTurns = messages.slice(memory.lastSummarizedIndex, windowStart);
+        if (newTurns.length > 0) {
+          const micro = await updateMicroBeats(next.microBeats, newTurns, apiKey, utilityModel);
+          next = { ...next, microBeats: micro, lastSummarizedIndex: windowStart };
+        }
+      }
+
+      // Layer 3: macro arc (full history).
+      if (userTurns % MACRO_CADENCE === 0) {
+        const macro = await updateMacroArc(next.macroArc, messages, apiKey, utilityModel);
+        next = { ...next, macroArc: macro };
+      }
+
+      updateChatThread(chatId, { memory: next });
+    } catch (e) {
+      // Memory updates are non-fatal; the chat keeps working with defaults.
+      console.error("Memory update failed:", e);
+    }
+  }
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -102,13 +195,6 @@ const ChatStage: React.FC<ChatStageProps> = ({
   const handleNewChat = () => {
     if (activeChatId) setActiveChat(null);
   };
-
-  const character = useMemo(() => {
-    if (!activeChat) return null;
-    const char = chatThreads.find(t => t.id === activeChatId);
-    if (!char) return null;
-    return characters.find(c => c.id === char.characterId) || null;
-  }, [activeChat, chatThreads, activeChatId, characters]);
 
   const characterName = character ? character.name : "General Assistant";
 

@@ -140,17 +140,35 @@ const CharacterStudio: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div className="w-full max-w-2xl mx-4 rounded-xl border border-[var(--border-color)]" style={{ background: "var(--surface)", color: "var(--foreground)" }} onClick={e => e.stopPropagation()}>
-        {mode === "manual" ? renderManual() : mode === "ai" ? renderAI() : (
-          <div className="p-6 space-y-4">
-            <button onClick={() => setMode("manual")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors" style={{ background: "var(--accent-color)", color: "var(--accent-contrast-text)" }}>Manual Builder</button>
-            <button onClick={() => setMode("ai")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm" style={{ background: "var(--surface)", color: "var(--foreground)" }}>AI Auto-Generator</button>
-            <p className="text-xs" style={{ color: "var(--foreground-muted)" }}>Create a character to chat with.</p>
-          </div>
-        )}
+    <>
+      {/* Backdrop layer */}
+      <div
+        className="fixed inset-0 z-50 bg-black/60"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      {/* Modal content layer — sits above backdrop, catches its own clicks */}
+      <div
+        className="fixed inset-0 z-[51] flex items-center justify-center p-4"
+        onClick={e => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <div
+          className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-[var(--border-color)]"
+          style={{ background: "var(--surface)", color: "var(--foreground)" }}
+          onClick={e => e.stopPropagation()}
+        >
+          {mode === "manual" ? renderManual() : mode === "ai" ? renderAI() : (
+            <div className="p-6 space-y-4">
+              <button onClick={() => setMode("manual")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors" style={{ background: "var(--accent-color)", color: "var(--accent-contrast-text)" }}>Manual Builder</button>
+              <button onClick={() => setMode("ai")} className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-sm" style={{ background: "var(--surface)", color: "var(--foreground)" }}>AI Auto-Generator</button>
+              <p className="text-xs" style={{ color: "var(--foreground-muted)" }}>Create a character to chat with.</p>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 
